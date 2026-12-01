@@ -1,0 +1,49 @@
+[project]
+name = "football-analytics-in-py"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Jake Hayes", email = "thejayhaykid@users.noreply.github.com" }
+]
+requires-python = ">=3.15"
+dependencies = [
+    "appdirs==1.4.4",
+    "certifi==2026.11.20",
+    "contourpy==1.4.0",
+    "cramjam==2.14.0",
+    "cycler==0.12.1",
+    "distlib==0.4.4",
+    "fastparquet==2026.9.0",
+    "filelock==4.3.1",
+    "fonttools==4.68.0",
+    "fsspec==2026.9.0",
+    "gitdb==4.0.12",
+    "gitpython==3.2.1",
+    "kiwisolver==1.5.1",
+    "matplotlib==3.11.2",
+    "nfl-data-py==0.3.2",
+    "numpy==2.5.5",
+    "packaging==26.4",
+    "pandas==3.1.1",
+    "pillow==13.0.0",
+    "pipenv==2026.11.0",
+    "platformdirs==4.14.8",
+    "pyparsing==3.3.3",
+    "python-dateutil==4.0.0",
+    "python-discovery==1.9.7",
+    "pytz==2026.6",
+    "seaborn==0.13.2",
+    "setuptools==84.2.1",
+    "six==1.17.0",
+    "smmap==5.0.3",
+    "tzdata==2026.6",
+    "virtualenv==21.15.13",
+]
+
+[project.scripts]
+football-analytics-in-py = "football_analytics_in_py:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
