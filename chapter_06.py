@@ -58,12 +58,68 @@ def graph_touchdowns(summary: pd.DataFrame) -> pd.DataFrame:
     plt.show()
 
 
+def get_x(summary: pd.DataFrame, seasons: range) -> pd.DataFrame:
+    geq10 = summary.query("n_passes >= 10")
+    weeks_in_a_season = range(1, 22 + 1)
+
+    # take the average touchdown passes for each QB for the previous season
+    # and current season up to the current game
+    x_py = pd.DataFrame()
+    for season_idx in seasons:
+        for week_idx in weeks_in_a_season:
+            q = f"(season == {str(season_idx -1)}) | (season == {str(season_idx)} & week < {str(week_idx)})"
+            week_calc_py = (
+                geq10.query(q)
+                .groupby(["passer_id", "passer"])
+                .agg({"pass_td_y": ["count", "mean"]})
+            )
+            week_calc_py.columns = list(map("_".join, week_calc_py.columns))
+            week_calc_py.reset_index()
+            week_calc_py.rename(
+                columns={
+                    "pass_td_y_count": "n_games",
+                    "pass_td_y_mean": "pass_td_rate",
+                }
+            )
+            week_calc_py["season"] = season_idx
+            week_calc_py["week"] = week_idx
+            x_py = pd.concat([x_py, week_calc_py])
+
+    geq10 = (
+        geq10.query("season != 2016")
+        .merge(x_py, on=["season", "week", "passer_id", "passer"], how="inner")
+        .rename(
+            columns={
+                "pass_td_y_count": "n_games",
+                "pass_td_y_mean": "pass_td_rate",
+            }
+        )
+    )
+    return geq10
+
+
+def expected_td_calc(pass_fit: pd.DataFrame) -> pd.DataFram:
+    pass_fit_py = smf.glm(
+        formula="pass_td_y ~ pass_td_rate + total_line",
+        data=pass_fit,
+        family=sm.families.Poisson(),
+    ).fit()
+
+    pass_fit["exp_pass_td"] = pass_fit_py.predict()
+    print(pass_fit_py.summary())
+    return pass_fit
+
+
 def main() -> None:
-    seasons = range(2016, 2023)
+    seasons = range(2016, 2022 + 1)
     passing = get_play_by_play_data(seasons)
     summary = summarize_passing_touchdowns(passing)
     counts = count_groups_by_touchdown(summary)
-    graph_touchdowns(summary)
+    # graph_touchdowns(summary)
+    x = get_x(summary, seasons)
+    exp_td = expected_td_calc(x)
+    print(exp_td.query('passer == "P.Mahomes"').tail())
+    # print(x.query('passer == "J.Burrow"').tail())
 
     # print(counts)
     # counts.describe()
