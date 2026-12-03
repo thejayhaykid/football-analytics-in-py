@@ -1,7 +1,3 @@
-import os
-
-import nfl_data_py as nfl
-import numpy as np
 import pandas as pd
 import statsmodels.formula.api as smf
 import statsmodels.api as sm
@@ -11,11 +7,9 @@ from scipy.stats import poisson
 
 from fb_analytics.data import get_play_by_play_data
 
-from pathlib import Path
-
 
 def load_passing_plays(seasons: range) -> pd.DataFrame:
-    pbp = load_pbp_data(seasons)
+    pbp = get_play_by_play_data(seasons)
 
     # Keep only plays with a passer, and avoid adding an unused index column.
     passing = pbp.loc[pbp["passer_id"].notna()].reset_index(drop=True).copy()
@@ -44,7 +38,7 @@ def count_groups_by_touchdown(summary: pd.DataFrame) -> pd.DataFrame:
     return summary.groupby("pass_td_y").agg(group_count=("n_passes", "count"))
 
 
-def graph_touchdowns(summary: pd.DataFrame) -> pd.DataFrame:
+def graph_touchdowns(summary: pd.DataFrame) -> None:
     mean_summary = summary.pass_td_y.mean()
     plot_pos_py = pd.DataFrame(
         {
@@ -98,7 +92,7 @@ def get_x(summary: pd.DataFrame, seasons: range) -> pd.DataFrame:
     return geq10
 
 
-def expected_td_calc(pass_fit: pd.DataFrame) -> pd.DataFram:
+def expected_td_calc(pass_fit: pd.DataFrame) -> pd.DataFrame:
     pass_fit_py = smf.glm(
         formula="pass_td_y ~ pass_td_rate + total_line",
         data=pass_fit,
@@ -121,7 +115,7 @@ def main() -> None:
     print(exp_td.query('passer == "P.Mahomes"').tail())
     # print(x.query('passer == "J.Burrow"').tail())
 
-    # print(counts)
+    print(counts)
     # counts.describe()
 
 
