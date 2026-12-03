@@ -29,6 +29,7 @@ dependencies = [
     "pillow==13.0.0",
     "pipenv==2026.11.0",
     "platformdirs==4.14.8",
+    "pyarrow>=26.0.1",
     "pyparsing==3.3.3",
     "python-dateutil==4.0.0",
     "python-discovery==1.9.7",
@@ -37,6 +38,7 @@ dependencies = [
     "setuptools==84.2.1",
     "six==1.17.0",
     "smmap==5.0.3",
+    "statsmodels>=0.15.0",
     "tzdata==2026.6",
     "virtualenv==21.15.13",
 ]
