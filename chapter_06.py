@@ -1,3 +1,4 @@
+import logging
 import pandas as pd
 import statsmodels.formula.api as smf
 import statsmodels.api as sm
@@ -6,6 +7,7 @@ import seaborn as sns
 from scipy.stats import poisson
 
 from fb_analytics.data import get_play_by_play_data
+from helpers.logger import setup_logging
 
 
 def load_passing_plays(seasons: range) -> pd.DataFrame:
@@ -100,22 +102,23 @@ def expected_td_calc(pass_fit: pd.DataFrame) -> pd.DataFrame:
     ).fit()
 
     pass_fit["exp_pass_td"] = pass_fit_py.predict()
-    print(pass_fit_py.summary())
+    logging.info(pass_fit_py.summary())
     return pass_fit
 
 
 def main() -> None:
-    seasons = range(2016, 2022 + 1)
+    setup_logging()
+    seasons = range(2016, 2025 + 1)
     passing = get_play_by_play_data(seasons)
     summary = summarize_passing_touchdowns(passing)
-    counts = count_groups_by_touchdown(summary)
+    # counts = count_groups_by_touchdown(summary)
     # graph_touchdowns(summary)
     x = get_x(summary, seasons)
     exp_td = expected_td_calc(x)
-    print(exp_td.query('passer == "P.Mahomes"').tail())
-    # print(x.query('passer == "J.Burrow"').tail())
+    logging.info(exp_td.query('passer == "P.Mahomes"').tail())
+    logging.info(x.query('passer == "J.Burrow"').tail())
 
-    print(counts)
+    # logging.info(counts)
     # counts.describe()
 
 

@@ -1,75 +1,135 @@
-import os
-import pandas as pd
-import numpy as np
-import nfl_data_py as nfl
-import seaborn as sns
+import logging
+from pathlib import Path
+
 import matplotlib.pyplot as plt
+import numpy as np
+import seaborn as sns
 
 from fb_analytics.data import get_play_by_play_data
-from print_helpers.divide import divide
+from helpers.logger import setup_logging
 
-seasons = range(2016, 2022 + 1)
+logger = logging.getLogger(__name__)
 
-pbp_py = get_play_by_play_data(seasons)
-divide("Only pass plays...")
-pbp_py_p = pbp_py.query("play_type == 'pass' & air_yards.notnull()").reset_index()
 
-divide("Are they long or short?")
-pbp_py_p["pass_length_air_yards"] = np.where(
-    pbp_py_p["air_yards"] >= 20, "long", "short"
-)
+def load_play_by_play(seasons):
+    """Load play-by-play data for the requested seasons."""
+    return get_play_by_play_data(seasons)
 
-print("Null is incomplete, 0 yards replacement...")
-pbp_py_p["passing_yards"] = np.where(
-    pbp_py_p["passing_yards"].isnull(), 0, pbp_py_p["passing_yards"]
-)
 
-divide("Describing short passes...")
-print(pbp_py_p.query('pass_length_air_yards == "short"')["passing_yards"].describe())
+def prepare_pass_data(pbp):
+    """Filter to pass plays with air yards and classify pass length."""
+    logger.info("Filtering pass plays and classifying pass length...")
+    passes = pbp.query("play_type == 'pass' & air_yards.notnull()").reset_index()
 
-divide("EPA on short passes")
-print(pbp_py_p.query('pass_length_air_yards == "short"')["epa"].describe())
+    passes["pass_length_air_yards"] = np.where(
+        passes["air_yards"] >= 20, "long", "short"
+    )
 
-divide("Describing long passes...")
-print(pbp_py_p.query('pass_length_air_yards == "long"')["passing_yards"].describe())
+    logger.info("Replacing missing passing yards with 0...")
+    passes["passing_yards"] = np.where(
+        passes["passing_yards"].isnull(), 0, passes["passing_yards"]
+    )
 
-print("\nEPA on long passes")
-print(pbp_py_p.query('pass_length_air_yards == "long"')["epa"].describe())
+    return passes
 
-# divide("Plot 1")
-sns.displot(data=pbp_py, x="passing_yards")
-plt.savefig("data/chapter_02_plot_1.png")
 
-# divide("Plot 2")
-pbp_py_p_short = pbp_py_p.query('pass_length_air_yards == "short"')
+def log_pass_summaries(passes):
+    """Log passing-yards and EPA summaries for short and long passes."""
+    for length in ("short", "long"):
+        subset = passes.query("pass_length_air_yards == @length")
 
-pbp_py_hist_short = sns.displot(data=pbp_py_p_short, binwidth=1, x="passing_yards")
-pbp_py_hist_short.set_axis_labels(
-    "Yards gained (or lost) during a passing play", "Count"
-)
-plt.savefig("data/chapter_02_plot_2.png")
+        logger.info(
+            "Passing-yards summary for %s passes:\n%s",
+            length,
+            subset["passing_yards"].describe(),
+        )
+        logger.info("EPA summary for %s passes:\n%s", length, subset["epa"].describe())
 
-# divide("Plot 3")
-pbp_py_p_long = pbp_py_p.query('pass_length_air_yards == "long"')
 
-pbp_py_hist_long = sns.displot(data=pbp_py_p_long, binwidth=1, x="passing_yards")
-pbp_py_hist_long.set_axis_labels(
-    "Yards gained (or lost) during a passing play", "Count"
-)
-plt.savefig("data/chapter_02_plot_3.png")
+def save_distribution_plot(data, output_path, *, binwidth=None):
+    """Save a passing-yards distribution plot."""
+    options = {"data": data, "x": "passing_yards"}
+    if binwidth is not None:
+        options["binwidth"] = binwidth
 
-# divide("Boxplot 1")
-pass_boxplot = sns.boxplot(data=pbp_py_p, x="pass_length_air_yards", y="passing_yards")
-pass_boxplot.set(
-    xlabel="Pass length (long >= 20 yards, short < 20 yards)",
-    ylabel="Yards gained (or lost) during a passing play",
-)
-plt.savefig("data/chapter_02_boxplot_1.png")
+    plot = sns.displot(**options)
 
-divide("Group by")
-pbp_py_p_s = pbp_py_p.groupby(["passer_id", "passer", "season"]).agg(
-    {"passing_yards": ["mean", "count"]}
-)
-pbp_py_p_s.columns = list(map("_".join, pbp_py_p_s.columns.values))
-pbp_py_p_s.rename(columns={"passing_yards_mean": "ypa", "passing_yards_count": "n"})
-print(pbp_py_p_s.describe())
+    if binwidth is not None:
+        plot.set_axis_labels("Yards gained (or lost) during a passing play", "Count")
+
+    plot.figure.savefig(output_path)
+    plt.close(plot.figure)
+    logger.info("Saved plot to %s", output_path)
+
+
+def save_pass_length_boxplot(passes, output_path):
+    """Save a boxplot comparing short and long passes."""
+    plot = sns.boxplot(
+        data=passes,
+        x="pass_length_air_yards",
+        y="passing_yards",
+    )
+    plot.set(
+        xlabel="Pass length (long >= 20 yards, short < 20 yards)",
+        ylabel="Yards gained (or lost) during a passing play",
+    )
+
+    plot.figure.savefig(output_path)
+    plt.close(plot.figure)
+    logger.info("Saved plot to %s", output_path)
+
+
+def save_plots(pbp, passes, output_dir="data"):
+    """Save the passing-yards distribution plots and boxplot."""
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    save_distribution_plot(
+        pbp,
+        output_dir / "chapter_02_plot_1.png",
+    )
+
+    for length in ("short", "long"):
+        subset = passes.query("pass_length_air_yards == @length")
+        save_distribution_plot(
+            subset,
+            output_dir / f"chapter_02_plot_2_{length}.png",
+            binwidth=1,
+        )
+
+    save_pass_length_boxplot(
+        passes,
+        output_dir / "chapter_02_boxplot_1.png",
+    )
+
+
+def summarize_passer_seasons(passes):
+    """Group passing yards by passer and season, then log the summary."""
+    grouped = passes.groupby(["passer_id", "passer", "season"]).agg(
+        {"passing_yards": ["mean", "count"]}
+    )
+    grouped.columns = ["_".join(columns) for columns in grouped.columns]
+    grouped = grouped.rename(
+        columns={
+            "passing_yards_mean": "ypa",
+            "passing_yards_count": "n",
+        }
+    )
+
+    logger.info("Passer-season summary:\n%s", grouped.describe())
+    return grouped
+
+
+def main():
+    seasons = range(2016, 2023)
+    pbp = load_play_by_play(seasons)
+    passes = prepare_pass_data(pbp)
+
+    log_pass_summaries(passes)
+    save_plots(pbp, passes)
+    summarize_passer_seasons(passes)
+
+
+if __name__ == "__main__":
+    setup_logging()
+    main()

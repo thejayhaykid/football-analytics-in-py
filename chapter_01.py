@@ -1,9 +1,9 @@
-import os
+import logging
 
-import nfl_data_py as nfl
 import pandas as pd
 
 from fb_analytics.data import get_play_by_play_data
+from helpers.logger import setup_logging
 
 
 def summarize_passing_plays(
@@ -22,11 +22,12 @@ def summarize_passing_plays(
 
 
 def main() -> None:
+    setup_logging()
     year = 2022
     pbp_data = get_play_by_play_data(year)
     summary = summarize_passing_plays(pbp_data)
 
-    print(summary.to_string())
+    logging.info(summary.to_string())
 
 
 if __name__ == "__main__":
