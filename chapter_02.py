@@ -71,7 +71,5 @@ pbp_py_p_s = pbp_py_p.groupby(["passer_id", "passer", "season"]).agg(
     {"passing_yards": ["mean", "count"]}
 )
 pbp_py_p_s.columns = list(map("_".join, pbp_py_p_s.columns.values))
-pbp_py_p_s.rename(
-    columns={"passing_yards_mean": "ypa", "passing_yards_count": "n"}, inplace=True
-)
+pbp_py_p_s.rename(columns={"passing_yards_mean": "ypa", "passing_yards_count": "n"})
 print(pbp_py_p_s.describe())
