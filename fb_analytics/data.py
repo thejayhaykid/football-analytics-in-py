@@ -1,7 +1,7 @@
 from pathlib import Path
 import logging
 
-import nfl_data_py as nfl
+import nflreadpy as nfl
 import pandas as pd
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
@@ -26,7 +26,7 @@ def get_play_by_play_data(years: int | range) -> pd.DataFrame:
             season_data = pd.read_parquet(cache_file)
         else:
             logger.debug(f"Downloading play-by-play data for {year}")
-            season_data = nfl.import_pbp_data([year])
+            season_data = nfl.load_pbp([year]).to_pandas()
             season_data.to_parquet(cache_file, index=False)
             logger.debug(f"Saved cache to {cache_file}")
 

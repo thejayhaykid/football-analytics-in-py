@@ -1,8 +1,8 @@
-import logging
 import pandas as pd
 import statsmodels.formula.api as smf
 import statsmodels.api as sm
 import matplotlib.pyplot as plt
+import numpy as np
 import seaborn as sns
 from scipy.stats import poisson
 
@@ -41,7 +41,13 @@ def count_groups_by_touchdown(summary: pd.DataFrame) -> pd.DataFrame:
 
 
 def graph_touchdowns(summary: pd.DataFrame) -> None:
-    mean_summary = summary.pass_td_y.mean()
+    touchdowns = pd.Series(
+        pd.to_numeric(summary["pass_td_y"], errors="coerce"),
+        dtype="float64",
+    ).dropna()
+
+    mean_summary = float(touchdowns.mean())
+
     plot_pos_py = pd.DataFrame(
         {
             "x": range(0, 7),
@@ -49,7 +55,7 @@ def graph_touchdowns(summary: pd.DataFrame) -> None:
         }
     )
 
-    sns.histplot(summary["pass_td_y"], stat="probability")
+    sns.histplot(x=touchdowns.to_numpy(), stat="probability")
     plt.plot(plot_pos_py.x, plot_pos_py.expected)
     plt.show()
 
@@ -73,7 +79,7 @@ def get_x(summary: pd.DataFrame, seasons: range) -> pd.DataFrame:
             week_calc_py.reset_index()
             week_calc_py.rename(
                 columns={
-                    "pass_td_y_count": "n_games",
+                    "pass_td_y_count": "prior_games_count",
                     "pass_td_y_mean": "pass_td_rate",
                 }
             )
@@ -86,7 +92,7 @@ def get_x(summary: pd.DataFrame, seasons: range) -> pd.DataFrame:
         .merge(x_py, on=["season", "week", "passer_id", "passer"], how="inner")
         .rename(
             columns={
-                "pass_td_y_count": "n_games",
+                "pass_td_y_count": "prior_games_count",
                 "pass_td_y_mean": "pass_td_rate",
             }
         )
@@ -94,29 +100,46 @@ def get_x(summary: pd.DataFrame, seasons: range) -> pd.DataFrame:
     return geq10
 
 
-def expected_td_calc(pass_fit: pd.DataFrame) -> pd.DataFrame:
-    pass_fit_py = smf.glm(
+def expected_td_calc(pass_fit: pd.DataFrame):
+    model = smf.glm(
         formula="pass_td_y ~ pass_td_rate + total_line",
         data=pass_fit,
         family=sm.families.Poisson(),
     ).fit()
 
-    pass_fit["exp_pass_td"] = pass_fit_py.predict()
-    logging.info(pass_fit_py.summary())
-    return pass_fit
+    pass_fit = pass_fit.copy()
+    pass_fit["exp_pass_td"] = model.predict()
+    # logging.info(pass_fit_py.summary())
+    return pass_fit, model
+
+
+def print_mahomes(exp_td: pd.DataFrame) -> None:
+    filter_by = 'passer == "P.Mahomes" & season == 2022 & week == 22'
+    cols_look = [
+        "season",
+        "week",
+        "passer",
+        "total_line",
+        "prior_games_count",
+        "pass_td_rate",
+        "exp_pass_td",
+    ]
+
+    print(exp_td.query(filter_by)[cols_look])
 
 
 def main() -> None:
     setup_logging()
-    seasons = range(2016, 2025 + 1)
+    seasons = range(2016, 2022 + 1)
     passing = get_play_by_play_data(seasons)
     summary = summarize_passing_touchdowns(passing)
     # counts = count_groups_by_touchdown(summary)
     # graph_touchdowns(summary)
     x = get_x(summary, seasons)
-    exp_td = expected_td_calc(x)
-    logging.info(exp_td.query('passer == "P.Mahomes"').tail())
-    logging.info(x.query('passer == "J.Burrow"').tail())
+    exp_td, model = expected_td_calc(x)
+    print(np.exp(model.params))
+    print_mahomes(exp_td)
+    # logging.info(x.query('passer == "J.Burrow"').tail())
 
     # logging.info(counts)
     # counts.describe()

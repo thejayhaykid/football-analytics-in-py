@@ -64,19 +64,22 @@ def save_distribution_plot(data, output_path, *, binwidth=None):
 
 def save_pass_length_boxplot(passes, output_path):
     """Save a boxplot comparing short and long passes."""
-    plot = sns.boxplot(
+    fig, ax = plt.subplots()
+
+    sns.boxplot(
         data=passes,
         x="pass_length_air_yards",
         y="passing_yards",
+        ax=ax,
     )
-    plot.set(
+    ax.set(
         xlabel="Pass length (long >= 20 yards, short < 20 yards)",
         ylabel="Yards gained (or lost) during a passing play",
     )
 
-    plot.figure.savefig(output_path)
-    plt.close(plot.figure)
-    logger.info("Saved plot to %s", output_path)
+    fig.savefig(output_path)
+    plt.close(fig)
+    logger.debug("Saved plot to %s", output_path)
 
 
 def save_plots(pbp, passes, output_dir="data"):
